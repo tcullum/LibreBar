@@ -35,6 +35,56 @@ struct Reading {
         return Reading(mg: mg, date: date, trend: json["TrendArrow"] as? Int ?? 0)
     }
     func inRange(_ range: GlucoseRange) -> Bool { (range.low...range.high).contains(mg) }
+    func rangeColor(in range: GlucoseRange) -> NSColor {
+        if inRange(range) { return .systemGreen }
+        return mg < range.low ? .systemRed : .systemYellow
+    }
+    func statusTitle(mmol: Bool, range: GlucoseRange) -> NSAttributedString {
+        let title = NSMutableAttributedString(string: stale() ? "⚠︎ " : "")
+        let text = value(mmol: mmol)
+        title.append(NSAttributedString(string: text, attributes: [.foregroundColor: rangeColor(in: range)]))
+        return title
+    }
+    func trendBadge(in range: GlucoseRange) -> NSImage? {
+        guard !arrow.isEmpty else { return nil }
+        let color = rangeColor(in: range)
+        let angle = CGFloat(trend - 3) * .pi / 4
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
+            // Isolate the cutout so clearing the arrow preserves the menu bar underneath.
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            context.setFillColor(color.cgColor)
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil))
+            context.fillPath()
+            context.translateBy(x: rect.midX, y: rect.midY)
+            context.rotate(by: angle)
+            context.setBlendMode(.clear)
+            context.setLineWidth(1.9)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.move(to: CGPoint(x: -5, y: 0))
+            context.addLine(to: CGPoint(x: 5, y: 0))
+            context.move(to: CGPoint(x: 1, y: 4))
+            context.addLine(to: CGPoint(x: 5, y: 0))
+            context.addLine(to: CGPoint(x: 1, y: -4))
+            context.strokePath()
+            context.endTransparencyLayer()
+            context.restoreGState()
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = arrow
+        return image
+    }
+    func titleWithArrow(_ prefix: String, range: GlucoseRange) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: prefix)
+        if !arrow.isEmpty {
+            result.append(NSAttributedString(string: " "))
+            result.append(NSAttributedString(string: arrow, attributes: [.foregroundColor: rangeColor(in: range)]))
+        }
+        return result
+    }
     var arrow: String { [1: "↓", 2: "↘", 3: "→", 4: "↗", 5: "↑"][trend] ?? "" }
     func value(mmol: Bool) -> String { mmol ? String(format: "%.1f", mg / 18.0) : String(format: "%.0f", mg) }
     func stale(at now: Date = Date()) -> Bool { guard let date else { return true }; return now.timeIntervalSince(date) > 300 || date.timeIntervalSince(now) > 120 }
@@ -201,7 +251,8 @@ struct HistoryView: View {
                 }
                 if let reading = model.reading {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("\(reading.value(mmol: model.mmol)) \(reading.arrow)").font(.system(size: 34, weight: .semibold, design: .rounded))
+                        let arrow = Text(reading.arrow).foregroundColor(Color(nsColor: reading.rangeColor(in: model.displayRange)))
+                        Text("\(reading.value(mmol: model.mmol)) \(arrow)").font(.system(size: 34, weight: .semibold, design: .rounded))
                         Text(model.mmol ? "mmol/L" : "mg/dL").foregroundStyle(.secondary)
                         Spacer()
                     }
@@ -330,16 +381,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func woke() { render(); Task { await model.refresh() } }
     func render() {
-        let title: String
-        if let r = model.reading { title = "\(r.stale() ? "⚠︎ " : "")\(r.value(mmol: model.mmol)) \(r.arrow)" }
-        else { title = "◉ —" }
-        status.button?.title = title
         status.button?.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        let badge = model.reading?.trendBadge(in: model.displayRange)
+        status.button?.image = badge
+        status.button?.imagePosition = badge == nil ? .noImage : .imageRight
+        if let r = model.reading {
+            status.button?.attributedTitle = r.statusTitle(mmol: model.mmol, range: model.displayRange)
+        } else {
+            status.button?.attributedTitle = NSAttributedString(string: "◉ —")
+        }
         status.button?.toolTip = "LibreBar · \(model.message)"
         let menu = NSMenu()
         @discardableResult func item(_ title: String, _ action: Selector? = nil) -> NSMenuItem { let i = NSMenuItem(title: title, action: action, keyEquivalent: ""); i.target = self; menu.addItem(i); return i }
         if let r = model.reading {
-            item("\(r.value(mmol: model.mmol)) \(model.mmol ? "mmol/L" : "mg/dL") \(r.arrow)")
+            let value = "\(r.value(mmol: model.mmol)) \(model.mmol ? "mmol/L" : "mg/dL")"
+            item(value).attributedTitle = r.titleWithArrow(value, range: model.displayRange)
             if let date = r.date { item("Reading: \(date.formatted(date: .abbreviated, time: .standard))") } else { item("Reading time unavailable") }
             if r.stale() { item("⚠︎ Stale reading — check your Libre app") }
         }
@@ -411,6 +467,36 @@ if CommandLine.arguments.contains("--self-test") {
     precondition(Reading(mg: 80, date: nil, trend: 0).inRange(customRange))
     precondition(Reading(mg: 150, date: nil, trend: 0).inRange(customRange))
     precondition(!Reading(mg: 151, date: nil, trend: 0).inRange(customRange))
+    for (mg, expected) in [(79.0, NSColor.systemRed), (80, .systemGreen), (125, .systemGreen), (150, .systemGreen), (151, .systemYellow)] {
+        for trend in 1...5 {
+            let sample = Reading(mg: mg, date: nil, trend: trend)
+            let status = sample.statusTitle(mmol: false, range: customRange)
+            precondition(status.string == "⚠︎ " + sample.value(mmol: false))
+            let start = ("⚠︎ " as NSString).length
+            for index in 0..<status.length {
+                let color = status.attribute(.foregroundColor, at: index, effectiveRange: nil) as? NSColor
+                precondition(index < start ? color == nil : color == expected)
+            }
+            let badge = sample.trendBadge(in: customRange)!
+            let pixels = NSBitmapImageRep(data: badge.tiffRepresentation!)!
+            let mid = pixels.pixelsWide / 2
+            // At 1x the diagonal crosses two of the four central pixels.
+            let center = [mid - 1, mid].map { pixels.colorAt(x: $0, y: mid)!.alphaComponent }
+            precondition(center.min()! < 0.1 && center.max()! < 0.3)
+            // Bitmap rows start at the top. Check the arrowhead on its expected side.
+            let (x, y) = [(5, 10), (9, 12), (11, 6), (9, 5), (5, 7)][trend - 1]
+            precondition(pixels.colorAt(x: x * mid / 9, y: y * mid / 9)!.alphaComponent < 0.5)
+            precondition(pixels.colorAt(x: mid, y: 1)!.alphaComponent > 0.95)
+            let title = sample.titleWithArrow("123", range: customRange)
+            precondition(title.string == "123 " + sample.arrow)
+            precondition(title.attribute(.foregroundColor, at: 0, effectiveRange: nil) == nil)
+            precondition(title.attribute(.foregroundColor, at: 4, effectiveRange: nil) as? NSColor == expected)
+        }
+    }
+    precondition(Reading(mg: 120, date: nil, trend: 0).titleWithArrow("120", range: .standard).string == "120")
+    let fresh = Reading(mg: 126, date: Date(), trend: 0)
+    precondition(fresh.statusTitle(mmol: true, range: .standard).string == "7.0")
+    precondition(fresh.trendBadge(in: .standard) == nil)
     precondition(customRange.label(mmol: true) == "4.4–8.3 mmol/L")
     for invalid: [String: Any] in [[:], ["targetLow": 70], ["targetLow": 180, "targetHigh": 70], ["targetLow": 0, "targetHigh": 180], ["targetLow": true, "targetHigh": 180], ["targetLow": 70, "targetHigh": Double.infinity]] {
         precondition(GlucoseRange.parse(invalid) == nil, "Invalid targets must use the labeled default")
@@ -425,7 +511,7 @@ if CommandLine.arguments.contains("--self-test") {
         Reading(mg: 130, date: now.addingTimeInterval(60), trend: 0)
     ], now: now)
     precondition(points.count == 2 && points.first?.mg == 100 && points.last?.mg == 110, "History must sort, deduplicate, and exclude missing, future, and old timestamps")
-    print("PASS: glucose parsing, units, trend, UTC timestamps, stale/missing data, 12-hour history filtering, sorting, deduplication, API target parsing, custom range boundaries and fallback")
+    print("PASS: glucose parsing, units, trend, UTC timestamps, stale/missing data, 12-hour history filtering, sorting, deduplication, API target parsing, colored number and transparent trend badge, custom range boundaries and fallback")
 } else {
     MainActor.assumeIsolated {
         let app = NSApplication.shared

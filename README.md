@@ -1,22 +1,30 @@
 # LibreBar
 
-Current version: **0.2.0**.
+Current version: **0.3.0**.
 
 A native Mac menu bar display for LibreLinkUp glucose readings. Requires macOS 13 or later and Apple’s Swift command-line tools. Builds for your Mac’s architecture; tested on Apple Silicon. No Dock icon, web server, analytics, or external dependencies.
 
 **Unofficial personal project.** Not affiliated with, endorsed by, or supported by Abbott. This uses an undocumented API that may change or stop working. Use the official Libre app for treatment decisions and alarms; LibreBar is a convenience display.
 
-![Illustrative menu bar preview with a sample reading](docs/menu-bar-preview.svg)
+## Menu bar
+
+The number and rounded square share the color of your current range. The transparent arrow shows the trend. A reading can be in range while rising or falling.
+
+| Below target | In range | Above target |
+| :---: | :---: | :---: |
+| ![Red 63 with a falling arrow](docs/menu-low.png) | ![Green 108 with a steady arrow](docs/menu-target.png) | ![Yellow 203 with a rising arrow](docs/menu-high.png) |
+
+These screenshots use simulated readings in mg/dL. Both ends of the graph’s green band count as in range. If LibreLinkUp supplies no trend, LibreBar shows just the colored number.
 
 ## History graph
 
 Click the menu bar reading to open the last 12 hours. The green band follows the target range shared by LibreLinkUp; “Glucose In Range” appears when the current value is inside it.
 
-Screenshots of the native panel with synthetic sample readings, not personal glucose history:
+The same simulated 12 hours are shown below in both units.
 
 | Light appearance · mg/dL | Dark appearance · mmol/L |
 | --- | --- |
-| ![12-hour history in light appearance with a highlighted 70–180 mg/dL range](docs/history-light.jpg) | ![12-hour history in dark appearance with a highlighted 3.9–10.0 mmol/L range](docs/history-dark-mmol.jpg) |
+| ![12-hour history in light appearance with a highlighted 70–180 mg/dL range](docs/history-light.png) | ![12-hour history in dark appearance with a highlighted 3.9–10.0 mmol/L range](docs/history-dark-mmol.png) |
 
 
 ## Build and connect
@@ -52,7 +60,7 @@ This is an unofficial convenience display using an undocumented API, which Abbot
 
 ## Source and checks
 
-Source is in `Sources/LibreBar.swift`; the app bundle metadata is in `Resources/Info.plist`. Run `./build.sh` with Apple’s Swift command-line tools installed. The app is written to `build/LibreBar.app`. The build includes checks for reading parsing, unit conversion, trend arrows, UTC timestamp parsing, and stale/missing data. The app bundle passed signature verification and the settings screen was visually inspected. It is locally signed, not Apple-notarized.
+Source is in `Sources/LibreBar.swift`; the app bundle metadata is in `Resources/Info.plist`. Run `./build.sh` with Apple’s Swift command-line tools installed. The app is written to `build/LibreBar.app`. The build includes checks for reading parsing, unit conversion, range colors, all five arrow cutouts, UTC timestamp parsing, and stale/missing data. The app bundle passed signature verification and the settings screen was visually inspected. It is locally signed, not Apple-notarized.
 
 API references:
 - https://www.librelinkup.com/

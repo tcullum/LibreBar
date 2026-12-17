@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-17
+
+- Color the menu bar reading and rounded trend badge red below target, green within it and yellow above it. Both boundaries are green.
+- Cut the trend arrow out of the badge so the menu bar shows through. Hide the badge when the trend is unavailable.
+- Match the arrows in History and Options to the same range and keep the stale reading warning separate.
+- Test all five arrow directions, transparency, missing trends and custom range boundaries.
+
 ## 0.2.0 — 2026-11-08
 
 - Click the menu bar reading to open a 12-hour glucose history graph.
