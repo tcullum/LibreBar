@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — 2026-12-17
+
+- Install LibreBar by dragging it into Applications from a signed, Apple-notarized disk image.
+- Support Apple silicon and Intel in one download targeting macOS 13 and later.
+- Add a custom app icon and a repeatable universal build script.
+
 ## 0.3.0 — 2026-12-17
 
 - Color the menu bar reading and rounded trend badge red below target, green within it and yellow above it. Both boundaries are green.

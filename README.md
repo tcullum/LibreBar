@@ -1,8 +1,10 @@
 # LibreBar
 
-Current version: **0.3.0**.
+A native Mac menu bar display for LibreLinkUp glucose readings. No Dock icon, web server, analytics, or external dependencies.
 
-A native Mac menu bar display for LibreLinkUp glucose readings. Requires macOS 13 or later and Apple’s Swift command-line tools. Builds for your Mac’s architecture; tested on Apple Silicon. No Dock icon, web server, analytics, or external dependencies.
+**[Download LibreBar 0.4.0 for Mac](https://github.com/tcullum/LibreBar/releases/download/v0.4.0/LibreBar-0.4.0.dmg)** · macOS 13 or later · Apple silicon and Intel
+
+Open the signed, Apple-notarized disk image and drag LibreBar to Applications. Eject the disk image, quit any earlier copy of LibreBar, then open LibreBar from Applications. [Connect your follower account](#connect-to-librelinkup).
 
 **Unofficial personal project.** Not affiliated with, endorsed by, or supported by Abbott. This uses an undocumented API that may change or stop working. Use the official Libre app for treatment decisions and alarms; LibreBar is a convenience display.
 
@@ -27,24 +29,11 @@ The same simulated 12 hours are shown below in both units.
 | ![12-hour history in light appearance with a highlighted 70–180 mg/dL range](docs/history-light.png) | ![12-hour history in dark appearance with a highlighted 3.9–10.0 mmol/L range](docs/history-dark-mmol.png) |
 
 
-## Build and connect
+## Connect to LibreLinkUp
 
-Install Apple’s command-line tools if needed with `xcode-select --install`, then clone and build:
-
-```sh
-git clone https://github.com/tcullum/LibreBar.git
-cd LibreBar
-./build.sh
-open build/LibreBar.app
-```
-
-The app is locally signed, not Apple-notarized. No prebuilt download is provided. Building does not change an already-running copy; quit and reopen LibreBar to use a new build.
-
-
-1. Run `./build.sh`, then open `build/LibreBar.app`.
-2. Use a LibreLinkUp follower account. In your Libre sensor app, open Connected Apps → LibreLinkUp and invite that account. In the official LibreLinkUp app, accept the invitation, finish email verification, and accept any required terms.
-3. Enter that follower account’s email and password in LibreBar Settings and click Save & Connect.
-4. If the account follows multiple people, choose your name in the menu bar menu.
+1. Use a LibreLinkUp follower account. In your Libre sensor app, open Connected Apps → LibreLinkUp and invite that account. In the official LibreLinkUp app, accept the invitation, finish email verification, and accept any required terms.
+2. Enter that follower account’s email and password in LibreBar Settings and click Save & Connect.
+3. If the account follows multiple people, choose your name in the menu bar menu.
 
 The menu bar shows the glucose value and trend arrow. Click it to open a graph of the last 12 hours, with the current reading, timestamp, Refresh, and Settings. Options contains units, connection selection, login settings, and Quit. The graph highlights the connection’s `targetLow`–`targetHigh` range from LibreLinkUp and shows “Glucose In Range” when the latest value falls within it (inclusive). Missing or invalid targets use a clearly labeled 70–180 mg/dL default. Both the band and label follow the selected display units. These are target glucose values, not alarm thresholds. Close the panel with its close button, Escape, a second click on the menu bar reading, or a click outside. History is fetched from LibreLinkUp and stays in memory; missing periods are left as gaps, and fewer than 12 hours may be available. Choose Show mmol/L if preferred; the default is mg/dL. It refreshes every minute while the Mac is awake and after waking. A warning symbol indicates a reading older than five minutes or an unknown/invalid timestamp. If a refresh fails, the previous reading remains visible and its timestamp continues to age; open the menu to see the error.
 
@@ -60,7 +49,18 @@ This is an unofficial convenience display using an undocumented API, which Abbot
 
 ## Source and checks
 
-Source is in `Sources/LibreBar.swift`; the app bundle metadata is in `Resources/Info.plist`. Run `./build.sh` with Apple’s Swift command-line tools installed. The app is written to `build/LibreBar.app`. The build includes checks for reading parsing, unit conversion, range colors, all five arrow cutouts, UTC timestamp parsing, and stale/missing data. The app bundle passed signature verification and the settings screen was visually inspected. It is locally signed, not Apple-notarized.
+To build locally, install Apple’s command-line tools with `xcode-select --install`, then run
+
+```sh
+git clone https://github.com/tcullum/LibreBar.git
+cd LibreBar
+./build.sh
+open build/LibreBar.app
+```
+
+The build runs the built-in tests and signs the app locally. Quit any running copy before opening your build. Use `./package.sh` to create a universal disk image in `build/`. To sign a distribution build, set `SIGN_IDENTITY` to your Developer ID Application certificate fingerprint. Submit the signed disk image for notarization and staple the ticket separately.
+
+The universal build was tested on Apple silicon. Intel and the oldest supported macOS version have not been tested on hardware.
 
 API references:
 - https://www.librelinkup.com/
